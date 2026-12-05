@@ -8,6 +8,11 @@ export type MembershipLock = {
   priority: number;
 };
 
+export const MEMBERSHIP_PURCHASES_OPEN = false;
+
+export const MEMBERSHIP_CLOSED_NOTICE =
+  "New membership purchases are temporarily paused while we upgrade to our new membership contract on Base. Existing members retain full access.";
+
 export const MEMBERSHIP_LOCKS: MembershipLock[] = [
   {
     tier: "Creative Brand",

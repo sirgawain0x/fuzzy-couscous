@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { MEMBERSHIP_LOCKS, TIER_PRICING, type MembershipTier } from "@/lib/config/memberships";
+import {
+  MEMBERSHIP_CLOSED_NOTICE,
+  MEMBERSHIP_LOCKS,
+  MEMBERSHIP_PURCHASES_OPEN,
+  TIER_PRICING,
+} from "@/lib/config/memberships";
 import { CheckoutIframe } from "./CheckoutIframe";
 
 interface MembershipOnboardingProps {
@@ -18,7 +23,7 @@ export function MembershipOnboarding({ onSkip, onPurchaseComplete }: MembershipO
 
   const tiers = [...MEMBERSHIP_LOCKS].sort((a, b) => a.priority - b.priority);
 
-  if (showCheckout) {
+  if (MEMBERSHIP_PURCHASES_OPEN && showCheckout) {
     return (
       <div className="flex h-full w-full items-center justify-center px-4">
         <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
@@ -102,17 +107,35 @@ export function MembershipOnboarding({ onSkip, onPurchaseComplete }: MembershipO
 
         {/* Actions */}
         <div className="flex flex-col gap-3">
+          {!MEMBERSHIP_PURCHASES_OPEN && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-xs font-medium text-amber-800">
+              {MEMBERSHIP_CLOSED_NOTICE}
+            </div>
+          )}
           <button
-            onClick={() => setShowCheckout(true)}
-            className="w-full rounded-lg bg-emerald-700 px-6 py-3 text-base font-semibold text-white transition hover:bg-emerald-800"
+            type="button"
+            disabled={!MEMBERSHIP_PURCHASES_OPEN}
+            aria-disabled={!MEMBERSHIP_PURCHASES_OPEN}
+            onClick={() => {
+              if (MEMBERSHIP_PURCHASES_OPEN) {
+                setShowCheckout(true);
+              }
+            }}
+            className={
+              MEMBERSHIP_PURCHASES_OPEN
+                ? "w-full rounded-lg bg-emerald-700 px-6 py-3 text-base font-semibold text-white transition hover:bg-emerald-800"
+                : "w-full cursor-not-allowed rounded-lg bg-slate-200 px-6 py-3 text-base font-semibold text-slate-500"
+            }
           >
-            Get Membership
+            {MEMBERSHIP_PURCHASES_OPEN ? "Get Membership" : "Memberships Closed"}
           </button>
           <button
             onClick={onSkip}
             className="w-full py-2 text-sm text-slate-500 transition hover:text-slate-700"
           >
-            Skip for now — continue with standard 20% fees
+            {MEMBERSHIP_PURCHASES_OPEN
+              ? "Skip for now — continue with standard 20% fees"
+              : "Continue with standard 20% fees"}
           </button>
         </div>
       </div>
