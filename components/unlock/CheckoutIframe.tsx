@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MEMBERSHIP_CLOSED_NOTICE, MEMBERSHIP_PURCHASES_OPEN } from "@/lib/config/memberships";
 
 const UNLOCK_CHECKOUT_URL =
   "https://app.unlock-protocol.com/checkout?id=fce0c0fb-2c39-4912-807f-e5f64a9276e0";
@@ -15,6 +16,22 @@ interface CheckoutIframeProps {
  */
 export function CheckoutIframe({ onClose }: CheckoutIframeProps) {
   const [isLoading, setIsLoading] = useState(true);
+
+  if (!MEMBERSHIP_PURCHASES_OPEN) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h4 className="text-sm font-semibold text-slate-900">Memberships Closed</h4>
+          <button onClick={onClose} className="text-xs text-slate-500 hover:text-slate-700">
+            Close
+          </button>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          {MEMBERSHIP_CLOSED_NOTICE}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">

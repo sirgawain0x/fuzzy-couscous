@@ -30,6 +30,8 @@ import {
   CREATIVE_TREASURY_ADDRESS,
   YEARN_ACCOUNTANT_ADDRESS,
   FEE_RECEIVER_TIERS,
+  MEMBERSHIP_CLOSED_NOTICE,
+  MEMBERSHIP_PURCHASES_OPEN,
 } from "@/lib/config/memberships";
 import { FeeBreakdown } from "./FeeBreakdown";
 
@@ -705,8 +707,9 @@ export function VaultDeployModal({
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
             <p className="font-medium">Standard fee tier (20%)</p>
             <p className="mt-1 text-xs">
-              Performance fees are routed to the Creative Finance Treasury. Unlock a membership to
-              reduce fees to 10% and receive yield directly.
+              {MEMBERSHIP_PURCHASES_OPEN
+                ? "Performance fees are routed to the Creative Finance Treasury. Unlock a membership to reduce fees to 10% and receive yield directly."
+                : `Performance fees are routed to the Creative Finance Treasury. ${MEMBERSHIP_CLOSED_NOTICE}`}
             </p>
           </div>
         )}
