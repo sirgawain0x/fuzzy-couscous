@@ -20,15 +20,35 @@ const conthrax = localFont({
   display: "swap",
 });
 
-const SOCIAL_IMAGE_URL =
-  "https://bank.creativeplatform.xyz/icons/v2/white_bg/white_creative_icon_192x192.png";
+const SITE_URL = "https://finance.creativeplatform.xyz";
+const SOCIAL_IMAGE_URL = `${SITE_URL}/icons/v2/white_bg/white_creative_icon_192x192.png`;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      name: "Creative Platform",
+      url: "https://creativeplatform.xyz/",
+      logo: SOCIAL_IMAGE_URL,
+    },
+    {
+      "@type": "WebApplication",
+      name: "Creative Finance",
+      url: SITE_URL,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web",
+      description:
+        "Non-custodial Web3 financial dashboard on Base for independent creators, fans, and brands.",
+      image: SOCIAL_IMAGE_URL,
+    },
+  ],
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ||
-      (process.env.NODE_ENV === "production"
-        ? "https://creativeplatform.xyz"
-        : "http://localhost:3000")
+      (process.env.NODE_ENV === "production" ? SITE_URL : "http://localhost:3000")
   ),
   title: "Creative Finance",
   description:
@@ -66,7 +86,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "https://bank.creativeplatform.xyz",
+    url: SITE_URL,
     siteName: "Creative Finance",
     title: "Creative Finance",
     description:
@@ -102,6 +122,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${conthrax.variable} relative box-content overflow-x-hidden antialiased`}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
         {/* Video Background */}
         <video
           autoPlay

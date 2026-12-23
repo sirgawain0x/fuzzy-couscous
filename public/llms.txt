@@ -1,0 +1,28 @@
+# Creative Finance
+
+> Non-custodial Web3 financial dashboard on Base for independent creators, fans, and brands.
+
+Creative Finance (by Creative Platform) bridges on-chain creator earnings — streaming revenue, collaborator splits, meTokens, and sponsorship settlements — with practical USDC treasury workflows, transparent DeFi yield strategies, and tax-ready reporting.
+
+## Architecture & Capabilities
+
+- **Non-custodial wallets on Base:** Powered by Privy authentication (Email OTP, Google OAuth) and Alchemy RPC/activity indexing.
+- **Regulated fiat onboarding:** Coinbase Onramp Express Checkout (Apple Pay / Google Pay) and card/ACH fallback.
+- **Transparent DeFi vaults:** Aave and Yearn smart contract integrations on Base with on-chain performance fee tiers enforced by the Bouncer contract.
+- **Unlock Protocol memberships:** On-chain membership verification for reduced vault fee floors and fee-receiver configuration.
+- **Risk controls & reporting:** Health Factor monitoring, Nexus Mutual covered vault options, and CSV/PDF earnings exports for tax preparation.
+
+## Key Public URLs
+
+- [Home](https://finance.creativeplatform.xyz/): Overview of Creative Finance.
+- [Strategies](https://finance.creativeplatform.xyz/strategies): Live reserve and yield strategy metrics.
+- [Documentation](https://creativeplatform.xyz/finance/intro): Complete Creative Finance docs, fee tiers, and risk disclosures.
+- [XML Sitemap](https://finance.creativeplatform.xyz/sitemap.xml): Public sitemap.
+
+## Creative Platform Ecosystem
+
+- [Creative Platform](https://creativeplatform.xyz/): Main site, documentation, and creator guides.
+- [Creative TV](https://tv.creativeplatform.xyz/): Decentralized video hosting, livestreaming, and programmable IP.
+- [Creative Mixtape](https://mixtape.creativeplatform.xyz/): Music curation, reusable song libraries, and radio stations.
+- [Creative Pixels](https://create.creativeplatform.xyz/): Browser-based local-first multi-track video editor.
+- [Dear Creative](https://news.creativeplatform.xyz/): Publication for independent creators and onchain builders.
