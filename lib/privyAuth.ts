@@ -39,3 +39,30 @@ export const verifyPrivyAccessToken = async (token: string): Promise<VerifiedPri
 
   return { userId: claims.userId };
 };
+
+/**
+ * Validates a Privy access token and returns the user id plus all linked EVM wallet
+ * and smart-wallet addresses.
+ */
+export const getVerifiedPrivyUserWallets = async (
+  token: string
+): Promise<{ userId: string; walletAddresses: string[] }> => {
+  const client = getPrivyClient();
+  const claims = await client.verifyAuthToken(token);
+  if (!claims.userId) {
+    throw new Error("Token missing user identifier");
+  }
+  const user = await client.getUserById(claims.userId);
+  const addresses = new Set<string>();
+  for (const account of user?.linkedAccounts ?? []) {
+    const rec = account as { type?: unknown; address?: unknown; chainType?: unknown };
+    if (
+      (rec.type === "wallet" || rec.type === "smart_wallet") &&
+      typeof rec.address === "string" &&
+      /^0x[0-9a-fA-F]{40}$/.test(rec.address)
+    ) {
+      addresses.add(rec.address.toLowerCase());
+    }
+  }
+  return { userId: claims.userId, walletAddresses: Array.from(addresses) };
+};

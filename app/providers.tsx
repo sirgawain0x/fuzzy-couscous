@@ -12,6 +12,7 @@ import { privyApiUrl, privyAppId, privyConfig } from "@/lib/privyConfig";
 import { MembershipProvider } from "@/context/MembershipContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { WalletProvisioningProvider } from "@/context/WalletProvisioningContext";
+import { AdFreeMembershipSync } from "@/components/AdFreeMembershipSync";
 
 const aaveClient = AaveClient.create({
   environment: {
@@ -88,6 +89,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <AuthProvider>
               <WalletProvisioningProvider>
                 <MembershipProvider>
+                  <AdFreeMembershipSync />
                   {children}
                   <Toaster richColors position="top-center" closeButton />
                 </MembershipProvider>
