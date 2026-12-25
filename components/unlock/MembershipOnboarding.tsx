@@ -7,7 +7,7 @@ import {
   MEMBERSHIP_PURCHASES_OPEN,
   TIER_PRICING,
 } from "@/lib/config/memberships";
-import { CheckoutIframe } from "./CheckoutIframe";
+import { MembershipCheckout } from "./MembershipCheckout";
 
 interface MembershipOnboardingProps {
   onSkip: () => void;
@@ -27,8 +27,10 @@ export function MembershipOnboarding({ onSkip, onPurchaseComplete }: MembershipO
     return (
       <div className="flex h-full w-full items-center justify-center px-4">
         <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-          <CheckoutIframe
-            onClose={() => {
+          <h2 className="text-lg font-semibold text-slate-900">Get Membership</h2>
+          <MembershipCheckout
+            onClose={() => setShowCheckout(false)}
+            onPurchaseSuccess={() => {
               setShowCheckout(false);
               onPurchaseComplete();
             }}

@@ -12,15 +12,18 @@ import {
 import { unlockChainLabel } from "@/lib/config/unlock";
 import { useMembership } from "@/context/MembershipContext";
 import { formatDateMs } from "@/lib/formatters";
-import { CheckoutIframe } from "./CheckoutIframe";
-
-const formatLockAddress = (address: string) => {
-  if (!address) return "";
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
-};
+import { MembershipCheckout } from "./MembershipCheckout";
 
 type UnlockPromptProps = {
   currentTier?: MembershipTier | null;
+};
+
+const getRecommendedUpgradeTier = (
+  currentTier?: MembershipTier | null
+): MembershipTier | undefined => {
+  if (currentTier === "Creative Creator") return "Creative Professional";
+  if (currentTier === "Creative Professional") return "Creative Brand";
+  return undefined;
 };
 
 export function UnlockPrompt({ currentTier }: UnlockPromptProps) {
@@ -42,11 +45,14 @@ export function UnlockPrompt({ currentTier }: UnlockPromptProps) {
 
   if (MEMBERSHIP_PURCHASES_OPEN && showCheckout) {
     return (
-      <section className="flex flex-col gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
-        <CheckoutIframe
-          onClose={() => {
+      <section className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-white p-6">
+        <h3 className="text-lg font-semibold text-slate-900">Get Creative Membership</h3>
+        <MembershipCheckout
+          initialTier={getRecommendedUpgradeTier(currentTier)}
+          onClose={() => setShowCheckout(false)}
+          onPurchaseSuccess={() => {
             setShowCheckout(false);
-            membership.refresh();
+            void membership.refresh();
           }}
         />
       </section>
