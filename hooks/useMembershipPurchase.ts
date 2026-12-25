@@ -44,6 +44,57 @@ export type MembershipPurchaseState = {
   error?: string;
 };
 
+const USER_REJECTION_PATTERNS = [
+  "user rejected",
+  "user denied",
+  "user cancelled",
+  "user canceled",
+  "rejected the request",
+  "request rejected",
+  "denied transaction signature",
+  "denied message signature",
+  "cancelled by user",
+  "canceled by user",
+  "transaction was cancelled",
+  "transaction was canceled",
+  "transaction cancelled",
+  "transaction canceled",
+  "action_rejected",
+];
+
+function isUserRejectionError(error: unknown, normalizedLower: string): boolean {
+  if (USER_REJECTION_PATTERNS.some((pattern) => normalizedLower.includes(pattern))) {
+    return true;
+  }
+
+  let current: unknown = error;
+  for (let depth = 0; depth < 6 && current && typeof current === "object"; depth++) {
+    const rec = current as Record<string, unknown>;
+    const code = rec.code;
+    if (code === 4001 || code === "4001" || code === "ACTION_REJECTED") {
+      return true;
+    }
+    if (rec.name === "UserRejectedRequestError") {
+      return true;
+    }
+    if (typeof rec.shortMessage === "string") {
+      const shortLower = rec.shortMessage.toLowerCase();
+      if (USER_REJECTION_PATTERNS.some((pattern) => shortLower.includes(pattern))) {
+        return true;
+      }
+    }
+    if (typeof rec.message === "string") {
+      const msgLower = rec.message.toLowerCase();
+      if (USER_REJECTION_PATTERNS.some((pattern) => msgLower.includes(pattern))) {
+        return true;
+      }
+    }
+    current = rec.cause;
+  }
+
+  return false;
+}
+
 function formatPurchaseError(error: unknown): string {
   const baseMessage = normalizeTxErrorMessage(
     error,
@@ -51,8 +102,8 @@ function formatPurchaseError(error: unknown): string {
   );
   const lower = baseMessage.toLowerCase();
 
-  if (lower === "transaction was cancelled") {
-    return baseMessage;
+  if (isUserRejectionError(error, lower)) {
+    return "Transaction was cancelled";
   }
 
   if (
@@ -124,9 +175,9 @@ export function useMembershipPurchase(selectedLock: MembershipLock) {
   const fallbackPrice = parseUnits(TIER_PRICING[selectedLock.tier].priceUsdc, USDC_DECIMALS);
   const priceRaw = onChainKeyPrice ?? fallbackPrice;
   const priceFormatted = formatUnits(priceRaw, USDC_DECIMALS);
-  const usdcBalanceFormatted =
-    usdcBalanceRaw !== undefined ? formatUnits(usdcBalanceRaw, USDC_DECIMALS) : "0";
-  const hasSufficientBalance = usdcBalanceRaw !== undefined ? usdcBalanceRaw >= priceRaw : true;
+  const hasLoadedBalance = usdcBalanceRaw !== undefined;
+  const usdcBalanceFormatted = hasLoadedBalance ? formatUnits(usdcBalanceRaw, USDC_DECIMALS) : "0";
+  const hasSufficientBalance = hasLoadedBalance && usdcBalanceRaw >= priceRaw;
 
   const reset = useCallback(() => {
     setState({ status: "idle" });
@@ -176,13 +227,8 @@ export function useMembershipPurchase(selectedLock: MembershipLock) {
       }
 
       try {
-        // Ensure wallet is on Base Mainnet (8453)
-        if (chain?.id !== base.id) {
-          setState({ status: "switching-chain" });
-          await switchChainAsync({ chainId: base.id });
-        }
-
-        // Re-check live on-chain balance & price right before approving
+        // Check live on-chain Base balance, price, and allowance BEFORE prompting a chain switch
+        // so users short on Base USDC see an immediate error without an unnecessary network prompt.
         const [latestBalance, latestKeyPrice, currentAllowance] = await Promise.all([
           publicClient.readContract({
             address: BASE_MAINNET_USDC_ADDRESS,
@@ -221,6 +267,12 @@ export function useMembershipPurchase(selectedLock: MembershipLock) {
             description: insufficientMessage,
           });
           return false;
+        }
+
+        // Ensure wallet is on Base Mainnet (8453) before submitting transactions
+        if (chain?.id !== base.id) {
+          setState({ status: "switching-chain" });
+          await switchChainAsync({ chainId: base.id });
         }
 
         // Step 1: Approve USDC spend for the sovereign PublicLockV15 contract if needed
@@ -328,6 +380,7 @@ export function useMembershipPurchase(selectedLock: MembershipLock) {
     buyerAddress,
     chainId: chain?.id,
     isBalanceLoading,
+    hasLoadedBalance,
     usdcBalanceFormatted,
     priceFormatted,
     priceRaw,

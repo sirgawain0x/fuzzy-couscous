@@ -1,6 +1,9 @@
+import { isAddress } from "viem";
+
 const DEFAULT_UNLOCK_CLIENT_ID = "creative-bank";
 const BASE_MAINNET_CHAIN_ID = 8453;
 const DEFAULT_UNLOCK_ADDRESS = "0xa2cd07099ec07C39be741DCF5Cac5C19f33cD3C4";
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const COMPROMISED_LEGACY_UNLOCK_ADDRESS = "0xd0b14797b9d08493392865647384974470202a78";
 const DEFAULT_UNLOCK_PROVIDER_URL = "https://mainnet.base.org";
 
@@ -21,7 +24,9 @@ const resolveUnlockAddress = (): string => {
   ];
   for (const candidate of candidates) {
     const trimmed = candidate?.trim();
-    if (trimmed && trimmed.toLowerCase() !== COMPROMISED_LEGACY_UNLOCK_ADDRESS) {
+    if (!trimmed || !isAddress(trimmed)) continue;
+    const lower = trimmed.toLowerCase();
+    if (lower !== ZERO_ADDRESS && lower !== COMPROMISED_LEGACY_UNLOCK_ADDRESS) {
       return trimmed;
     }
   }

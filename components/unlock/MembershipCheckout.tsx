@@ -38,7 +38,7 @@ export function MembershipCheckout({
   onPurchaseSuccess,
   initialTier,
 }: MembershipCheckoutProps) {
-  const { user } = useAuth();
+  const { user, status: authStatus, login } = useAuth();
   const { locks: membershipLocks } = useMembership();
 
   const sortedLocks = useMemo(
@@ -72,6 +72,7 @@ export function MembershipCheckout({
   const {
     buyerAddress,
     isBalanceLoading,
+    hasLoadedBalance,
     usdcBalanceFormatted,
     priceFormatted,
     hasSufficientBalance,
@@ -198,7 +199,13 @@ export function MembershipCheckout({
         <div>
           <p className="text-xs font-medium text-slate-500 uppercase">Base USDC Balance</p>
           <p className="text-lg font-bold text-slate-900">
-            {isBalanceLoading ? "Loading…" : `$${formattedUsdcBalance} USDC`}
+            {!buyerAddress
+              ? authStatus === "logged-out"
+                ? "Wallet not connected"
+                : "Preparing wallet…"
+              : isBalanceLoading || !hasLoadedBalance
+                ? "Loading…"
+                : `$${formattedUsdcBalance} USDC`}
           </p>
         </div>
         <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
@@ -304,8 +311,21 @@ export function MembershipCheckout({
         </p>
       </div>
 
+      {/* Disconnected / initializing wallet notice */}
+      {!buyerAddress && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
+        >
+          {authStatus === "logged-out"
+            ? "Sign in or connect your wallet to pay with USDC on Base and activate your membership."
+            : "Preparing your Base wallet. You will be able to complete checkout as soon as it is ready."}
+        </div>
+      )}
+
       {/* Insufficient balance warning */}
-      {!isBalanceLoading && buyerAddress && !hasSufficientBalance && (
+      {buyerAddress && hasLoadedBalance && !hasSufficientBalance && (
         <div
           role="alert"
           className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800"
@@ -354,13 +374,23 @@ export function MembershipCheckout({
         >
           Cancel
         </button>
-        <button
-          type="submit"
-          disabled={isSubmitting || !buyerAddress}
-          className="min-h-12 flex-1 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
-        >
-          {submitLabel}
-        </button>
+        {!buyerAddress && authStatus === "logged-out" ? (
+          <button
+            type="button"
+            onClick={login}
+            className="min-h-12 flex-1 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          >
+            Sign In to Continue
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={isSubmitting || !buyerAddress}
+            className="min-h-12 flex-1 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+          >
+            {!buyerAddress ? "Connecting Wallet…" : submitLabel}
+          </button>
+        )}
       </div>
     </form>
   );
