@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { useMembership } from "@/context/MembershipContext";
@@ -38,7 +38,7 @@ export function MembershipCheckout({
   onPurchaseSuccess,
   initialTier,
 }: MembershipCheckoutProps) {
-  const { user, status: authStatus, login } = useAuth();
+  const { status: authStatus, login } = useAuth();
   const { locks: membershipLocks } = useMembership();
 
   const sortedLocks = useMemo(
@@ -49,20 +49,6 @@ export function MembershipCheckout({
   const [selectedTier, setSelectedTier] = useState<MembershipTier>(
     initialTier ?? sortedLocks[0]?.tier ?? "Creative Creator"
   );
-  const [email, setEmail] = useState<string>(user?.email ?? "");
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const hasPrefilledEmailRef = useRef(Boolean(user?.email));
-  const emailInputRef = useRef<HTMLInputElement>(null);
-  const emailFieldId = useId();
-  const emailHelpId = useId();
-  const emailErrorId = useId();
-
-  useEffect(() => {
-    if (!hasPrefilledEmailRef.current && user?.email) {
-      hasPrefilledEmailRef.current = true;
-      setEmail(user.email);
-    }
-  }, [user?.email]);
 
   const selectedLock = useMemo(
     () => sortedLocks.find((lock) => lock.tier === selectedTier) ?? sortedLocks[0],
@@ -140,30 +126,11 @@ export function MembershipCheckout({
     );
   }
 
-  const validateEmail = (value: string): string | null => {
-    const trimmed = value.trim();
-    if (!trimmed) {
-      return "Enter an email address for membership access and receipts.";
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      return "Enter a valid email address (for example, name@example.com).";
-    }
-    return null;
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) return;
 
-    const validationError = validateEmail(email);
-    if (validationError) {
-      setEmailError(validationError);
-      emailInputRef.current?.focus();
-      return;
-    }
-
-    setEmailError(null);
-    await purchase(email);
+    await purchase();
   };
 
   const formattedUsdcBalance = Number.isFinite(Number(usdcBalanceFormatted))
@@ -267,49 +234,10 @@ export function MembershipCheckout({
         })}
       </fieldset>
 
-      {/* Email input */}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={emailFieldId} className="text-xs font-semibold text-slate-700">
-          Email Address <span aria-hidden="true">*</span>
-        </label>
-        <input
-          ref={emailInputRef}
-          id={emailFieldId}
-          name="email"
-          type="email"
-          required
-          autoComplete="email"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="done"
-          disabled={isSubmitting}
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            if (emailError) setEmailError(null);
-            if (state.status === "error") reset();
-          }}
-          onBlur={() => {
-            if (email.length > 0) {
-              setEmailError(validateEmail(email));
-            }
-          }}
-          aria-invalid={emailError ? "true" : undefined}
-          aria-describedby={emailError ? `${emailErrorId} ${emailHelpId}` : emailHelpId}
-          placeholder="you@example.com"
-          className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-        />
-        {emailError && (
-          <p id={emailErrorId} role="alert" className="text-xs font-medium text-red-600">
-            {emailError}
-          </p>
-        )}
-        <p id={emailHelpId} className="text-xs text-slate-500">
-          Used for membership access and purchase receipts across Creative Finance &amp; Creative
-          TV.
-        </p>
-      </div>
+      <p className="text-xs text-slate-500">
+        Your membership pass is linked directly to your connected wallet across Creative Finance
+        &amp; Creative TV. No email is needed for this purchase.
+      </p>
 
       {/* Disconnected / initializing wallet notice */}
       {!buyerAddress && (
