@@ -9,7 +9,7 @@ import {
   useSwitchChain,
   useWriteContract,
 } from "wagmi";
-import { type Address, encodeAbiParameters, erc20Abi, formatUnits, parseUnits } from "viem";
+import { type Address, erc20Abi, formatUnits, parseUnits } from "viem";
 import { base } from "viem/chains";
 
 import { useMembership } from "@/context/MembershipContext";
@@ -183,198 +183,182 @@ export function useMembershipPurchase(selectedLock: MembershipLock) {
     setState({ status: "idle" });
   }, []);
 
-  const purchase = useCallback(
-    async (email: string): Promise<boolean> => {
-      if (!MEMBERSHIP_PURCHASES_OPEN) {
-        setState({
-          status: "error",
-          error: "Membership purchases are currently paused.",
-        });
-        return false;
-      }
+  const purchase = useCallback(async (): Promise<boolean> => {
+    if (!MEMBERSHIP_PURCHASES_OPEN) {
+      setState({
+        status: "error",
+        error: "Membership purchases are currently paused.",
+      });
+      return false;
+    }
 
-      if (isCompromisedLegacyLock(selectedLock.address)) {
-        setState({
-          status: "error",
-          error: "This membership lock is retired and cannot accept purchases.",
-        });
-        return false;
-      }
+    if (isCompromisedLegacyLock(selectedLock.address)) {
+      setState({
+        status: "error",
+        error: "This membership lock is retired and cannot accept purchases.",
+      });
+      return false;
+    }
 
-      if (!buyerAddress) {
-        setState({
-          status: "error",
-          error: "Connect or sign in to your wallet before purchasing a membership.",
-        });
-        return false;
-      }
+    if (!buyerAddress) {
+      setState({
+        status: "error",
+        error: "Connect or sign in to your wallet before purchasing a membership.",
+      });
+      return false;
+    }
 
-      const trimmedEmail = email.trim();
-      if (!trimmedEmail || !trimmedEmail.includes("@")) {
-        setState({
-          status: "error",
-          error: "Please enter a valid email address.",
-        });
-        return false;
-      }
+    if (!publicClient) {
+      setState({
+        status: "error",
+        error: "Base network client is not ready. Please try again in a moment.",
+      });
+      return false;
+    }
 
-      if (!publicClient) {
-        setState({
-          status: "error",
-          error: "Base network client is not ready. Please try again in a moment.",
-        });
-        return false;
-      }
+    try {
+      // Check live on-chain Base balance, price, and allowance BEFORE prompting a chain switch
+      // so users short on Base USDC see an immediate error without an unnecessary network prompt.
+      const [latestBalance, latestKeyPrice, currentAllowance] = await Promise.all([
+        publicClient.readContract({
+          address: BASE_MAINNET_USDC_ADDRESS,
+          abi: erc20Abi,
+          functionName: "balanceOf",
+          args: [buyerAddress],
+        }),
+        publicClient
+          .readContract({
+            address: selectedLock.address,
+            abi: PUBLIC_LOCK_V15_ABI,
+            functionName: "keyPrice",
+          })
+          .catch(() => priceRaw),
+        publicClient.readContract({
+          address: BASE_MAINNET_USDC_ADDRESS,
+          abi: erc20Abi,
+          functionName: "allowance",
+          args: [buyerAddress, selectedLock.address],
+        }),
+      ]);
 
-      try {
-        // Check live on-chain Base balance, price, and allowance BEFORE prompting a chain switch
-        // so users short on Base USDC see an immediate error without an unnecessary network prompt.
-        const [latestBalance, latestKeyPrice, currentAllowance] = await Promise.all([
-          publicClient.readContract({
-            address: BASE_MAINNET_USDC_ADDRESS,
-            abi: erc20Abi,
-            functionName: "balanceOf",
-            args: [buyerAddress],
-          }),
-          publicClient
-            .readContract({
-              address: selectedLock.address,
-              abi: PUBLIC_LOCK_V15_ABI,
-              functionName: "keyPrice",
-            })
-            .catch(() => priceRaw),
-          publicClient.readContract({
-            address: BASE_MAINNET_USDC_ADDRESS,
-            abi: erc20Abi,
-            functionName: "allowance",
-            args: [buyerAddress, selectedLock.address],
-          }),
-        ]);
-
-        if (latestBalance < latestKeyPrice) {
-          const needed = Number(formatUnits(latestKeyPrice, USDC_DECIMALS)).toLocaleString(
-            undefined,
-            { maximumFractionDigits: 2 }
-          );
-          const available = Number(formatUnits(latestBalance, USDC_DECIMALS)).toLocaleString(
-            undefined,
-            { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-          );
-          const insufficientMessage = `Insufficient USDC on Base. You have $${available} USDC and need $${needed} USDC.`;
-          setState({ status: "error", error: insufficientMessage });
-          showTxErrorToast({
-            title: "Insufficient USDC balance",
-            description: insufficientMessage,
-          });
-          return false;
-        }
-
-        // Ensure wallet is on Base Mainnet (8453) before submitting transactions
-        if (chain?.id !== base.id) {
-          setState({ status: "switching-chain" });
-          await switchChainAsync({ chainId: base.id });
-        }
-
-        // Step 1: Approve USDC spend for the sovereign PublicLockV15 contract if needed
-        if (currentAllowance < latestKeyPrice) {
-          setState({ status: "approving" });
-          const approveHash = await writeContractAsync({
-            address: BASE_MAINNET_USDC_ADDRESS,
-            abi: erc20Abi,
-            functionName: "approve",
-            args: [selectedLock.address, latestKeyPrice],
-            chainId: base.id,
-          });
-
-          const approveReceipt = await publicClient.waitForTransactionReceipt({
-            hash: approveHash,
-            timeout: 120_000,
-          });
-
-          if (approveReceipt.status !== "success") {
-            throw new Error("USDC approval transaction reverted on Base.");
-          }
-        }
-
-        // Step 2: Purchase membership key on Base Mainnet
-        setState({ status: "purchasing" });
-        const encodedEmail = encodeAbiParameters(
-          [{ type: "string", name: "email" }],
-          [trimmedEmail]
+      if (latestBalance < latestKeyPrice) {
+        const needed = Number(formatUnits(latestKeyPrice, USDC_DECIMALS)).toLocaleString(
+          undefined,
+          { maximumFractionDigits: 2 }
         );
+        const available = Number(formatUnits(latestBalance, USDC_DECIMALS)).toLocaleString(
+          undefined,
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        );
+        const insufficientMessage = `Insufficient USDC on Base. You have $${available} USDC and need $${needed} USDC.`;
+        setState({ status: "error", error: insufficientMessage });
+        showTxErrorToast({
+          title: "Insufficient USDC balance",
+          description: insufficientMessage,
+        });
+        return false;
+      }
 
-        const purchaseHash = await writeContractAsync({
-          address: selectedLock.address,
-          abi: PUBLIC_LOCK_V15_ABI,
-          functionName: "purchase",
-          args: [
-            [latestKeyPrice],
-            [buyerAddress],
-            [MEMBERSHIP_REFERRER_ADDRESS],
-            [buyerAddress],
-            [encodedEmail],
-          ],
+      // Ensure wallet is on Base Mainnet (8453) before submitting transactions
+      if (chain?.id !== base.id) {
+        setState({ status: "switching-chain" });
+        await switchChainAsync({ chainId: base.id });
+      }
+
+      // Step 1: Approve USDC spend for the sovereign PublicLockV15 contract if needed
+      if (currentAllowance < latestKeyPrice) {
+        setState({ status: "approving" });
+        const approveHash = await writeContractAsync({
+          address: BASE_MAINNET_USDC_ADDRESS,
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [selectedLock.address, latestKeyPrice],
           chainId: base.id,
         });
 
-        const purchaseReceipt = await publicClient.waitForTransactionReceipt({
-          hash: purchaseHash,
+        const approveReceipt = await publicClient.waitForTransactionReceipt({
+          hash: approveHash,
           timeout: 120_000,
         });
 
-        if (purchaseReceipt.status !== "success") {
-          throw new Error("Membership purchase transaction reverted on Base.");
+        if (approveReceipt.status !== "success") {
+          throw new Error("USDC approval transaction reverted on Base.");
         }
-
-        setState({ status: "success", txHash: purchaseHash });
-
-        showTxSuccessToast({
-          title: `${selectedLock.tier} unlocked`,
-          description: "Your membership pass is active on Base and 10% member fees are enabled.",
-          txHash: purchaseHash,
-          chainId: base.id,
-        });
-
-        // Refresh on-chain membership state, USDC balance, and shared ad-free cookie
-        await Promise.allSettled([
-          refreshMembership(),
-          refetchUsdcBalance(),
-          (async () => {
-            const token = await getAccessToken().catch(() => null);
-            if (!token) return;
-            await fetch("/api/ad-free/sync", {
-              method: "POST",
-              headers: { Authorization: `Bearer ${token}` },
-              credentials: "same-origin",
-            });
-          })(),
-        ]);
-
-        return true;
-      } catch (error) {
-        const message = formatPurchaseError(error);
-        setState({ status: "error", error: message });
-        showTxErrorToast({
-          title: "Membership purchase failed",
-          description: message,
-        });
-        return false;
       }
-    },
-    [
-      buyerAddress,
-      chain?.id,
-      getAccessToken,
-      priceRaw,
-      publicClient,
-      refetchUsdcBalance,
-      refreshMembership,
-      selectedLock.address,
-      selectedLock.tier,
-      switchChainAsync,
-      writeContractAsync,
-    ]
-  );
+
+      // Step 2: Purchase membership key on Base Mainnet
+      setState({ status: "purchasing" });
+      // Purchase hook data is public calldata. Never include personal information.
+      const purchaseHash = await writeContractAsync({
+        address: selectedLock.address,
+        abi: PUBLIC_LOCK_V15_ABI,
+        functionName: "purchase",
+        args: [
+          [latestKeyPrice],
+          [buyerAddress],
+          [MEMBERSHIP_REFERRER_ADDRESS],
+          [buyerAddress],
+          ["0x"],
+        ],
+        chainId: base.id,
+      });
+
+      const purchaseReceipt = await publicClient.waitForTransactionReceipt({
+        hash: purchaseHash,
+        timeout: 120_000,
+      });
+
+      if (purchaseReceipt.status !== "success") {
+        throw new Error("Membership purchase transaction reverted on Base.");
+      }
+
+      setState({ status: "success", txHash: purchaseHash });
+
+      showTxSuccessToast({
+        title: `${selectedLock.tier} unlocked`,
+        description: "Your membership pass is active on Base and 10% member fees are enabled.",
+        txHash: purchaseHash,
+        chainId: base.id,
+      });
+
+      // Refresh on-chain membership state, USDC balance, and shared ad-free cookie
+      await Promise.allSettled([
+        refreshMembership(),
+        refetchUsdcBalance(),
+        (async () => {
+          const token = await getAccessToken().catch(() => null);
+          if (!token) return;
+          await fetch("/api/ad-free/sync", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: "same-origin",
+          });
+        })(),
+      ]);
+
+      return true;
+    } catch (error) {
+      const message = formatPurchaseError(error);
+      setState({ status: "error", error: message });
+      showTxErrorToast({
+        title: "Membership purchase failed",
+        description: message,
+      });
+      return false;
+    }
+  }, [
+    buyerAddress,
+    chain?.id,
+    getAccessToken,
+    priceRaw,
+    publicClient,
+    refetchUsdcBalance,
+    refreshMembership,
+    selectedLock.address,
+    selectedLock.tier,
+    switchChainAsync,
+    writeContractAsync,
+  ]);
 
   return {
     buyerAddress,
