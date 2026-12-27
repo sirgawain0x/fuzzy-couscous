@@ -88,7 +88,7 @@ export function Modal({
     >
       <div
         className={cn(
-          "relative mx-4 flex w-full max-w-md flex-col items-center overflow-y-auto rounded-2xl bg-gray-400 p-6 shadow-xl",
+          "relative mx-4 flex w-full max-w-md flex-col items-center overflow-y-auto rounded-2xl bg-gray-400 p-6 text-gray-900 shadow-xl",
           "max-h-[calc(100dvh-48px)]",
           className
         )}
@@ -111,8 +111,13 @@ export function Modal({
             </div>
           )}
           {showCloseButton && (
-            <button onClick={onClose} className="absolute right-0">
-              <XMarkIcon className="h-5 w-5 text-gray-900 dark:text-gray-100" />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="absolute right-0 text-current"
+            >
+              <XMarkIcon className="h-5 w-5 text-current" aria-hidden="true" />
             </button>
           )}
         </div>
